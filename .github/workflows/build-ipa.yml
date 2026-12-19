@@ -1,0 +1,100 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          xcodebuild -version
+      - name: Run logic tests
+        run: |
+          set -euxo pipefail
+          mkdir -p build
+          xcrun swiftc VanishCam/Timeline.swift VanishCam/Gestures.swift Tests/main.swift -o build/check
+          ./build/check
+      - name: Build archive
+        run: |
+          set -euxo pipefail
+          mkdir -p build
+          xcodebuild \
+            -project VanishCam.xcodeproj \
+            -scheme VanishCam \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$PWD/build/VanishCam.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            CODE_SIGN_STYLE=Manual \
+            ONLY_ACTIVE_ARCH=NO \
+            archive 2>&1 | tee build/xcodebuild.log
+          test -d "$PWD/build/VanishCam.xcarchive" || (echo "ARCHIVE NOT FOUND"; tail -300 build/xcodebuild.log; exit 1)
+      - name: Package ipa
+        run: |
+          set -euxo pipefail
+          APP_PATH="build/VanishCam.xcarchive/Products/Applications/VanishCam.app"
+          test -d "$APP_PATH" || (find build -name "*.app" -maxdepth 6 -print; exit 1)
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -qry VanishCam-unsigned.ipa Payload)
+          ls -la build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VanishCam-ipa
+          path: build/VanishCam-unsigned.ipa
+          if-no-files-found: error
+      - name: Build for simulator
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          DEVICE="$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
+          echo "SIM=$DEVICE" >> "$GITHUB_ENV"
+          echo "Using simulator $DEVICE"
+          xcodebuild \
+            -project VanishCam.xcodeproj \
+            -scheme VanishCam \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath "$PWD/build/sim" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build/sim-build.log
+      - name: Smoke test in simulator
+        continue-on-error: true
+        run: |
+          set -x
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b || true
+          APP="$PWD/build/sim/Build/Products/Debug-iphonesimulator/VanishCam.app"
+          xcrun simctl install "$SIM" "$APP"
+          xcrun simctl launch "$SIM" local.vanishcam.ios.crowstudio
+          sleep 4
+          xcrun simctl io "$SIM" screenshot "$PWD/build/shot-launch.png"
+          ls -la build/*.png
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VanishCam-sim-shots
+          path: build/shot-*.png
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore

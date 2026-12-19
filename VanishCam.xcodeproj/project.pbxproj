@@ -1,0 +1,379 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		ABCD000000000000000000C8 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000064;
+		};
+		ABCD000000000000000000C9 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000065;
+		};
+		ABCD000000000000000000CA /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000066;
+		};
+		ABCD000000000000000000CB /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000067;
+		};
+		ABCD000000000000000000CC /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000068;
+		};
+		ABCD000000000000000000CE /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006A;
+		};
+		ABCD000000000000000000CF /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006B;
+		};
+		ABCD000000000000000000D0 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006C;
+		};
+		ABCD000000000000000000D1 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006D;
+		};
+		ABCD000000000000000000D2 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006E;
+		};
+		ABCD000000000000000000D3 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD0000000000000000006F;
+		};
+		ABCD000000000000000000D4 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000070;
+		};
+		ABCD000000000000000000D5 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000071;
+		};
+		ABCD000000000000000000D6 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000072;
+		};
+		ABCD000000000000000000D7 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000073;
+		};
+		ABCD000000000000000000D8 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000074;
+		};
+		ABCD000000000000000000D9 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000075;
+		};
+		ABCD000000000000000000DA /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = ABCD00000000000000000076;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		ABCD00000000000000000064 /* App.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "App.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000065 /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "folder.assetcatalog";
+			path = "Assets.xcassets";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000066 /* Camera.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Camera.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000067 /* Effects.metal */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.metal";
+			path = "Effects.metal";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000068 /* Gestures.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Gestures.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000069 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.xml";
+			path = "Info.plist";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006A /* LocalStream.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "LocalStream.swift";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006B /* Media/appear.wav */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "audio.wav";
+			path = "Media/appear.wav";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006C /* Media/crow.indices */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "file";
+			path = "Media/crow.indices";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006D /* Media/crow.vertices */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "file";
+			path = "Media/crow.vertices";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006E /* Media/disappear.wav */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "audio.wav";
+			path = "Media/disappear.wav";
+			sourceTree = "<group>";
+		};
+		ABCD0000000000000000006F /* Media/feather.indices */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "file";
+			path = "Media/feather.indices";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000070 /* Media/feather.vertices */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "file";
+			path = "Media/feather.vertices";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000071 /* Media/substitution_log.png */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "image.png";
+			path = "Media/substitution_log.png";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000072 /* Media/teleport.MP3 */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "audio.mp3";
+			path = "Media/teleport.MP3";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000073 /* Media/vanish.MP3 */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "audio.mp3";
+			path = "Media/vanish.MP3";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000074 /* Renderer.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Renderer.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000075 /* Timeline.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Timeline.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000076 /* Tracker.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Tracker.swift";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000008 /* VanishCam.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "VanishCam.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		ABCD00000000000000000006 /* PBXFrameworksBuildPhase */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		ABCD00000000000000000002 /* PBXGroup */ = {
+			isa = PBXGroup;
+			children = (ABCD00000000000000000003, ABCD00000000000000000004, );
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000003 /* VanishCam */ = {
+			isa = PBXGroup;
+			children = (ABCD00000000000000000064, ABCD00000000000000000065, ABCD00000000000000000066, ABCD00000000000000000067, ABCD00000000000000000068, ABCD00000000000000000069, ABCD0000000000000000006A, ABCD0000000000000000006B, ABCD0000000000000000006C, ABCD0000000000000000006D, ABCD0000000000000000006E, ABCD0000000000000000006F, ABCD00000000000000000070, ABCD00000000000000000071, ABCD00000000000000000072, ABCD00000000000000000073, ABCD00000000000000000074, ABCD00000000000000000075, ABCD00000000000000000076, );
+			path = "VanishCam";
+			sourceTree = "<group>";
+		};
+		ABCD00000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (ABCD00000000000000000008, );
+			name = "Products";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		ABCD00000000000000000009 /* VanishCam */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ABCD0000000000000000000B;
+			buildPhases = (ABCD00000000000000000005, ABCD00000000000000000006, ABCD00000000000000000007, );
+			buildRules = ();
+			dependencies = ();
+			name = "VanishCam";
+			productName = "VanishCam";
+			productReference = ABCD00000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		ABCD00000000000000000001 /* PBXProject */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = "YES";
+				LastSwiftUpdateCheck = "1600";
+				LastUpgradeCheck = "1600";
+			};
+			buildConfigurationList = ABCD0000000000000000000A;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "ru";
+			hasScannedForEncodings = 0;
+			knownRegions = ("ru", "en", "Base", );
+			mainGroup = ABCD00000000000000000002;
+			productRefGroup = ABCD00000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (ABCD00000000000000000009, );
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		ABCD00000000000000000007 /* PBXResourcesBuildPhase */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (ABCD000000000000000000C9, ABCD000000000000000000CF, ABCD000000000000000000D0, ABCD000000000000000000D1, ABCD000000000000000000D2, ABCD000000000000000000D3, ABCD000000000000000000D4, ABCD000000000000000000D5, ABCD000000000000000000D6, ABCD000000000000000000D7, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		ABCD00000000000000000005 /* PBXSourcesBuildPhase */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (ABCD000000000000000000C8, ABCD000000000000000000CA, ABCD000000000000000000CB, ABCD000000000000000000CC, ABCD000000000000000000CE, ABCD000000000000000000D8, ABCD000000000000000000D9, ABCD000000000000000000DA, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		ABCD00000000000000000028 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				MTL_ENABLE_DEBUG_INFO = "INCLUDE_SOURCE";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				ONLY_ACTIVE_ARCH = "YES";
+			};
+			name = "Debug";
+		};
+		ABCD00000000000000000029 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MTL_ENABLE_DEBUG_INFO = "NO";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				ONLY_ACTIVE_ARCH = "NO";
+			};
+			name = "Release";
+		};
+		ABCD0000000000000000002A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				MARKETING_VERSION = "1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "local.vanishcam.ios.crowstudio";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				INFOPLIST_FILE = "VanishCam/Info.plist";
+				GENERATE_INFOPLIST_FILE = "NO";
+				SWIFT_VERSION = "5.0";
+				SWIFT_STRICT_CONCURRENCY = "minimal";
+				TARGETED_DEVICE_FAMILY = "1";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+			};
+			name = "Debug";
+		};
+		ABCD0000000000000000002B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				MARKETING_VERSION = "1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "local.vanishcam.ios.crowstudio";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				INFOPLIST_FILE = "VanishCam/Info.plist";
+				GENERATE_INFOPLIST_FILE = "NO";
+				SWIFT_VERSION = "5.0";
+				SWIFT_STRICT_CONCURRENCY = "minimal";
+				TARGETED_DEVICE_FAMILY = "1";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+			};
+			name = "Release";
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		ABCD0000000000000000000A /* XCConfigurationList */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (ABCD00000000000000000028, ABCD00000000000000000029, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		ABCD0000000000000000000B /* XCConfigurationList */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (ABCD0000000000000000002A, ABCD0000000000000000002B, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = ABCD00000000000000000001 /* Project object */;
+}
