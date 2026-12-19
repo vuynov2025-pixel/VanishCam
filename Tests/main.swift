@@ -47,3 +47,47 @@ for mode in [Effect.particles,.vanish] {
     precondition(!Gestures.matches(mode,pair,face,scale))
 }
 print("OK gestures")
+
+// All source/destination combinations, including an in-flight transition.
+for source in Effect.allCases {
+    for dest in Effect.allCases {
+        var scene = Timeline()
+        scene.select(source)
+        scene.calibrate(0)
+        scene.select(dest)
+        precondition(scene.phase == .calibrating)
+        precondition(scene.advance(4.01) == .capture)
+        scene.select(source)
+        _ = scene.gesture(false, 4.1)
+        _ = scene.gesture(false, 4.5)
+        if source == .teleport { _ = scene.gesture(true,5) }
+        precondition(scene.gesture(true,6.1) == .out)
+        scene.select(dest)
+        precondition(scene.mode == dest && scene.phase == .ready && scene.hasPlate)
+        precondition(scene.gesture(true,6.2) == nil)
+        _ = scene.gesture(false,6.3)
+        _ = scene.gesture(false,6.65)
+        if dest == .teleport { _ = scene.gesture(true,7) }
+        precondition(scene.gesture(true,8.1) == .out)
+        _ = scene.advance(14)
+        scene.select(source)
+        precondition(scene.phase == .ready && scene.mode == source)
+    }
+}
+print("OK 25 mode pairs")
+let contour: [Point] = [Point(60,40),Point(80,34),Point(100,40),Point(80,46)]
+func testEye(_ outline: [Point], _ pupil: Point?) -> EyeFit {
+    EyeFit.locate(contour:outline,pupil:pupil,picture:Point(200,100)) { x,y in
+        let dx = x - 82, dy = y - 40
+        return dx*dx + dy*dy < 12 ? 0.08 : 0.85
+    }
+}
+let open = testEye(contour,Point(80,40))
+precondition(open.iris.x > 0.40 && open.iris.x <= 0.413 && open.iris.w == 1)
+precondition(testEye(contour,nil).iris.w == 0)
+precondition(testEye(contour,Point(80,24)).iris.w == 0)
+precondition(testEye([Point(60,40),Point(80,39),Point(100,40),Point(80,41)],Point(80,40)).iris.w == 0)
+let tilted = contour.map { Point($0.x, $0.y+($0.x-80)*0.4) }
+let roll = testEye(tilted, Point(80,40))
+precondition(roll.iris.w == 1 && roll.arc.x > 0.34)
+print("OK pupil refinement, blink, missing, invalid, tilted lids")

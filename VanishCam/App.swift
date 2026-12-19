@@ -48,6 +48,7 @@ struct Studio: View {
     @StateObject private var cam = Camera()
     @Environment(\.scenePhase) private var lifecycle
     @State private var settings = false
+    @State private var choosing = false
     @State private var clean = false
     private let accent = Color(red:0.98,green:0.37,blue:0.29)
     private var tip: String {
@@ -102,12 +103,9 @@ struct Studio: View {
                                 ProgressView(value:cam.status.held).frame(width:145).tint(accent)
                             }
                             HStack(spacing:12) {
-                                Menu {
-                                    ForEach(Effect.allCases) { mode in
-                                        Button { cam.options.mode = mode; cam.options.gestures = true } label: {
-                                            Label(mode.name,systemImage:mode.icon)
-                                        }
-                                    }
+                                Button {
+                                    cam.pauseGestures(true)
+                                    choosing = true
                                 } label: {
                                     Label(cam.options.mode.name,systemImage:cam.options.mode.icon)
                                         .frame(minHeight:44).padding(.horizontal,12).background(.thinMaterial,in:Capsule())
@@ -144,6 +142,12 @@ struct Studio: View {
             }.ignoresSafeArea()
         }
         .statusBarHidden(true).persistentSystemOverlays(clean ? .hidden : .automatic)
+        .sheet(isPresented:$choosing,onDismiss:{ cam.pauseGestures(false) }) {
+            EffectList(current:cam.options.mode) { selected in
+                cam.choose(selected)
+                choosing = false
+            }.presentationDetents([.medium,.large])
+        }
         .sheet(isPresented:$settings) { Preferences(cam:cam) }
         .onChange(of:lifecycle) { _,phase in
             if phase == .active { cam.resume() }
@@ -199,6 +203,40 @@ struct Preferences: View {
                 }
             }.navigationTitle("Параметры")
                 .toolbar { Button("Готово") { dismiss() } }
+        }
+    }
+}
+
+// Kept outside the per-frame preview. Each row handles the whole tap area.
+private struct EffectList: View {
+    let current: Effect
+    let pick: (Effect) -> Void
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing:4) {
+                    ForEach(Effect.allCases) { mode in
+                        Button {
+                            pick(mode)
+                        } label: {
+                            HStack(spacing:16) {
+                                Image(systemName:mode.icon).frame(width:26)
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(mode.name).font(.headline)
+                                    Text(mode.hint).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if mode == current { Image(systemName:"checkmark.circle.fill").foregroundStyle(.orange) }
+                            }
+                            .frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
+                            .padding(.horizontal,18).padding(.vertical,6)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.navigationTitle("Эффект").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Закрыть") { dismiss() } }
         }
     }
 }

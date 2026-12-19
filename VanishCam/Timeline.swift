@@ -12,7 +12,7 @@ enum Effect: Int, CaseIterable, Identifiable {
         case .crows: return "Соедините кисти перед грудью"
         }
     }
-    var duration: Double { [3.6, 2.4, 2.1, 0.94, 5][rawValue] }
+    var duration: Double { [3.6, 1.45, 2.1, 0.25, 5][rawValue] }
     var reversible: Bool { self == .teleport || self == .crows }
 }
 
@@ -38,14 +38,17 @@ struct Timeline {
         clear(); phase = .calibrating; since = now
     }
     mutating func select(_ effect: Effect) {
-        let saved = hasPlate
-        clear(); mode = effect
-        if saved { phase = .ready }
+        if hasPlate { phase = .ready }
+        mode = effect
+        requireRelease()
+    }
+    mutating func requireRelease() {
+        began = nil; released = nil; armed = false
     }
     mutating func advance(_ now: Double) -> Event? {
         let age = now - since
         if phase == .calibrating && age >= 4 {
-            phase = .ready
+            phase = .ready; armed = true
             return .capture
         }
         if phase == .leaving && age >= mode.duration { phase = .gone }

@@ -5,9 +5,10 @@ import simd
 
 struct Reading {
     var mask: CVPixelBuffer?
+    var body = Vec(0.18,0.12,0.64,0.88)
     var face = Vec(0.5, 0.36, 0, 0)
-    var left = Vec.zero
-    var right = Vec.zero
+    var left = EyeFit()
+    var right = EyeFit()
     var matches = false
     var count = 0
 }
@@ -38,7 +39,7 @@ extension Hand {
 final class Tracker {
     private let person = VNGeneratePersonSegmentationRequest()
     private let hands = VNDetectHumanHandPoseRequest()
-    private let faces = VNDetectFaceLandmarksRequest()
+    private let faces = VNDetectFaceRectanglesRequest()
     init() {
         person.qualityLevel = .balanced
         person.outputPixelFormat = kCVPixelFormatType_OneComponent8
@@ -54,25 +55,70 @@ final class Tracker {
         try handler.perform(requests)
         var r = Reading()
         r.mask = person.results?.first?.pixelBuffer
+        if let m = r.mask, CVPixelBufferLockBaseAddress(m,.readOnly) == kCVReturnSuccess {
+            defer { CVPixelBufferUnlockBaseAddress(m,.readOnly) }
+            if let bytes = CVPixelBufferGetBaseAddress(m)?.assumingMemoryBound(to:UInt8.self) {
+                let w = CVPixelBufferGetWidth(m), h = CVPixelBufferGetHeight(m)
+                let row = CVPixelBufferGetBytesPerRow(m)
+                var x0 = w, y0 = h, x1 = 0, y1 = 0
+                for y in stride(from:0,to:h,by:3) {
+                    for x in stride(from:0,to:w,by:3) where bytes[y*row+x] > 115 {
+                        x0 = min(x0,x); y0 = min(y0,y)
+                        x1 = max(x1,x); y1 = max(y1,y)
+                    }
+                }
+                if x1-x0 > 8 && y1-y0 > 8 {
+                    r.body = Vec(Float(x0),Float(y0),Float(x1-x0),Float(y1-y0)) / Vec(Float(w),Float(h),Float(w),Float(h))
+                }
+            }
+        }
         let h = (hands.results ?? []).compactMap { Hand($0, scale) }
         r.count = h.count
         if (mode == .crows || mode == .teleport), let f = faces.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) {
             let b = f.boundingBox
             r.face = Vec(Float(b.midX),Float(1 - b.midY),Float(b.width),Float(b.height))
-            func eye(_ outline: VNFaceLandmarkRegion2D?, _ pupil: VNFaceLandmarkRegion2D?) -> Vec {
-                guard let outline, outline.pointCount >= 4 else { return .zero }
-                let points = outline.normalizedPoints
-                let low = points.map { $0.x }.min() ?? 0
-                let high = points.map { $0.x }.max() ?? 0
-                let y = points.map { $0.y }.reduce(0,+) / CGFloat(points.count)
-                let p = pupil?.normalizedPoints.first ?? CGPoint(x:(low+high)/2,y:y)
-                return Vec(Float(b.minX + p.x*b.width),Float(1 - b.minY - p.y*b.height),
-                           Float((high-low)*b.width) * scale.x * 0.21,1)
-            }
-            r.left = eye(f.landmarks?.leftEye, f.landmarks?.leftPupil)
-            r.right = eye(f.landmarks?.rightEye, f.landmarks?.rightPupil)
         }
         r.matches = Gestures.matches(mode,h,r.face,scale)
         return r
+    }
+}
+
+// Separate request owned only by the camera queue. The color pass and
+// landmarks consume the exact same CVPixelBuffer, even during head motion.
+final class EyeLocator {
+    private let request = VNDetectFaceLandmarksRequest()
+    func locate(_ pixel: CVPixelBuffer, near anchor: Vec) -> (EyeFit, EyeFit) {
+        let hidden = (EyeFit(),EyeFit())
+        let w = CVPixelBufferGetWidth(pixel), h = CVPixelBufferGetHeight(pixel)
+        let size = Point(Float(w),Float(h))
+        let handler = VNImageRequestHandler(cvPixelBuffer:pixel,orientation:.up,options:[:])
+        do { try handler.perform([request]) } catch { return hidden }
+        func score(_ f: VNFaceObservation) -> Float {
+            let b = f.boundingBox
+            let pos = Point(Float(b.midX),Float(1-b.midY))
+            return separation(pos,Point(anchor.x,anchor.y)) - Float(b.width)*0.25
+        }
+        guard let face = request.results?.min(by:{ score($0) < score($1) }),
+              let marks = face.landmarks, face.confidence >= 0.45 else { return hidden }
+        let rect = face.boundingBox
+        func project(_ p: CGPoint) -> Point {
+            let x = Float(rect.minX + p.x*rect.width)
+            let y = Float(1 - rect.minY - p.y*rect.height)
+            return Point(x,y)*size
+        }
+        guard CVPixelBufferLockBaseAddress(pixel,.readOnly) == kCVReturnSuccess else { return hidden }
+        defer { CVPixelBufferUnlockBaseAddress(pixel,.readOnly) }
+        guard let address = CVPixelBufferGetBaseAddress(pixel) else { return hidden }
+        let base = address.assumingMemoryBound(to:UInt8.self)
+        let stride = CVPixelBufferGetBytesPerRow(pixel)
+        func fit(_ region: VNFaceLandmarkRegion2D?,_ pupil: VNFaceLandmarkRegion2D?) -> EyeFit {
+            guard let region, let point = pupil?.normalizedPoints.first else { return EyeFit() }
+            return EyeFit.locate(contour:region.normalizedPoints.map(project),pupil:project(point),picture:size) { x,y in
+                let offset = y*stride+x*4
+                let l = Int(base[offset]) + 2*Int(base[offset+1]) + Int(base[offset+2])
+                return Float(l)/1020
+            }
+        }
+        return (fit(marks.leftEye,marks.leftPupil),fit(marks.rightEye,marks.rightPupil))
     }
 }

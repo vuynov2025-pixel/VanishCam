@@ -3,7 +3,7 @@ using namespace metal;
 struct Params {
     float4 stage; // mode, normalized progress, aspect, flashes
     float4 face, leftEye, rightEye;
-    float4 info; // returning, width, height, live background
+    float4 info, leftLid, rightLid, leftArc, rightArc, body; // returning, width, height, live background
 };
 struct Screen { float4 position [[position]]; float2 uv; };
 constexpr sampler linearS(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -25,7 +25,7 @@ vertex Screen plane(uint id [[vertex_id]]) {
     float2 p=float2((id<<1u)&2u,id&2u);
     return {float4(p*float2(2,-2)+float2(-1,1),.99,1),p};
 }
-float3 iris(float3 color,float2 uv,float4 eye,float aspect,float t){
+float3 iris(float3 color,float2 uv,float4 eye,float4 lids,float4 arc,float aspect,float t){
     if(eye.w<.5 || eye.z<.0001) return color;
     float2 d=(uv-eye.xy)*float2(aspect,1)/eye.z;
     float r=length(d);
@@ -55,13 +55,19 @@ float3 iris(float3 color,float2 uv,float4 eye,float aspect,float t){
     float3 blood=mix(red,float3(.03,.004,.009),dark);
     blood+=.86*(1.-smoothstep(.08,.18,length(d+float2(.33,.31))));
     float strength=smoothstep(.05,.3,t)*(1.-smoothstep(1.33,1.8,t));
-    float lid=1.-smoothstep(.52,.96,abs(d.y)+abs(d.x)*.18);
+    float2 v=(uv-lids.xy)*float2(aspect,1.);
+    float x=dot(v,float2(lids.w,arc.x))/max(.00001,lids.z);
+    float y=dot(v,float2(-arc.x,lids.w));
+    float shape=saturate(1.-x*x);
+    float soft=max(fwidth(y),.00045);
+    float lid=smoothstep(-soft,soft,min(arc.y*shape+y,arc.z*shape-y))*(1.-smoothstep(.93,1.,abs(x)));
     color=mix(color,blood,(1.-smoothstep(.85,1.06,r))*lid*strength);
-    return color+float3(.33,.012,.008)*strength*exp(-r*r*.32);
+    return color+float3(.33,.012,.008)*strength*exp(-r*r*.32)*(.05+.95*lid);
 }
 fragment float4 scene(Screen in [[stage_in]],constant Params &p [[buffer(0)]],
     texture2d<float> live [[texture(0)]],texture2d<float> room [[texture(1)]],
-    texture2d<float> matte [[texture(2)]],texture2d<float> wood [[texture(3)]]) {
+    texture2d<float> matte [[texture(2)]],texture2d<float> wood [[texture(3)]],
+    texture2d<float> atlas [[texture(4)]],texture2d<float> orderMap [[texture(5)]]) {
     float2 uv=in.uv;
     float u=p.stage.y, ar=p.stage.z;
     int mode=int(p.stage.x);
@@ -87,174 +93,193 @@ fragment float4 scene(Screen in [[stage_in]],constant Params &p [[buffer(0)]],
     float n=noise2(xy*48.);
     float3 c=a;
     if(p.info.x>.5 && mode<3) return float4(mix(a,b,smoothstep(0.,1.,u)),1.);
-    if(mode==0 || mode==2){
-        float spread=mode==0 ? .50*smoke(xy*7.)+.33*(1.-uv.y)+.17*n : uv.x*.66+.34*n;
-        float front=u*(mode==0?1.36:1.75)-.16-spread;
-        float amount=mix(smoothstep(.05,.96,u),smoothstep(-.11,.12,front),m);
-        c=mix(a,b,amount);
-        c+=m*float3(.22,.15,.095)*exp(-abs(front)*43.)*pulse(u,0.,1.);
+    if(mode==0){
+        float eased=u<.5 ? 4.*u*u*u : 1.-4.*(1.-u)*(1.-u)*(1.-u);
+        float fine=hash2(floor(uv*p.info.yz));
+        float field=saturate(.72*(1.-uv.y)+.17*noise2(uv*p.info.yz*.1)+.08*fine+.025*sin(uv.x*18.));
+        float survival=smoothstep(eased-.055,eased+.055,field);
+        float glow=exp(-abs(field-eased)*41.)*(.44+.56*step(.54,fine));
+        c=mix(b,a,m*survival);
+        c=mix(c,float3(.36,.894,1.),.8*glow*m);
+    } else if(mode==2){
+        float x=(uv.x-p.body.x)/max(.03,p.body.z);
+        float d=x+.13*(n-.5)-u*2.;
+        c=mix(b,a,m*saturate(d*13.+.5));
+        c+=m*float3(.047,.125,.176)*(1.-smoothstep(.0,.025,abs(d)));
     } else if(mode==1){
-        float haze=smoothstep(0.,.16,u)*(1.-smoothstep(.27,.75,u));
-        float drop=saturate((u-.17)*2.1);
-        float y=.45+.32*drop*drop;
-        if(drop>=1.) y-=.054*abs(sin((u-.646)*22.))*exp(-9.*(u-.646));
-        c=mix(a,b,smoothstep(.085,.20,u));
-        float angle=u*1.1-.48;
-        float2 delta=(uv-float2(.5,y))*float2(ar,1);
-        float2 z=float2x2(float2(cos(angle),sin(angle)),float2(-sin(angle),cos(angle)))*delta;
-        float2 sz=float2(wood.get_width(),wood.get_height());
-        float2 w=z/(.37*sz/max(sz.x,sz.y))+.5;
-        float visible=smoothstep(.1,.18,u);
-        c*=1.-.33*visible*exp(-dot(delta*float2(6,23)-float2(0,3.8),delta*float2(6,23)-float2(0,3.8)));
+        float age=1.45*u;
+        float sz=clamp(p.body.w*.58,.24,.70);
+        float2 center=p.body.xy+p.body.zw*float2(.5,.52);
+        center=clamp(center,sz/3./float2(ar,1.),1.-sz/3./float2(ar,1.));
+        float floorY=max(center.y,1.-sz*.48);
+        float drop=max(0.,age-.18);
+        float y=min(floorY,center.y+1.6*drop*drop);
+        float after=drop-sqrt(max(0.,(floorY-center.y)/1.6));
+        if(after>0.) y-=sz*.075*exp(-5.*after)*abs(sin(11.*after));
+        c=mix(b,a,m*saturate(1.-age/.13));
+        float2 spot=(uv-center)*float2(ar,1.)/(sz*256./95.)+.5;
+        float3 puff=float3(0.);
+        if(all(spot>=0.) && all(spot<=1.)){
+            uint idx=uint(round(u*47.));
+            puff=atlas.sample(linearS,(float2(idx%8u,idx/8u)+clamp(spot,.002,.998))/float2(8,6)).rgb;
+        }
+        c=mix(c,float3(.65,.635,.596),puff.g);
+        float2 w=(uv-float2(center.x,y))*float2(ar,1.)/(sz*(1.15-min(age,.25)*.6)*float2(float(wood.get_width())/float(wood.get_height()),1.))+.5;
         if(all(w>=0.) && all(w<=1.)){
             float4 logColor=wood.sample(linearS,w);
-            c=mix(c,logColor.rgb,logColor.a*visible);
+            c=mix(c,logColor.rgb,logColor.a*saturate((age-.05)/.15));
         }
-        float2 s=(xy-float2(ar*.5,.55-u*.23))/(.65+u);
-        float f=smoke(6.*s+float2(-2.*u,3.*u)+smoke(s*4.+u));
-        float cloud=1.-smoothstep(.22,.48,length(s)+.33*(f-.5));
-        c=mix(c,float3(.63,.67,.71)+.45*f,haze*max(cloud,m*(1.-smoothstep(.22,.63,u))));
+        c=c*(1.-puff.r)+puff.b*float3(1.,1.,.98);
     } else if(mode==3){
-        float ink=pulse(u,.03,.94);
-        float band=hash2(float2(floor(xy.x*460.),3.));
-        float lines=smoothstep(.59,.82,band)*smoothstep(.29,.64,noise2(float2(xy.x*300.,xy.y*4.+u*17.)));
-        c=mix(a,b,smoothstep(.38,.47,u));
-        c=mix(c,mix(float3(.025,.027,.055),float3(1.,.98,.83),step(.88,band)),lines*m*ink);
-        c+=m*float3(.39,.52,.62)*pulse(u,.36,.53)*p.stage.w;
+        bool back=p.info.x>.5;
+        float age=(back?1.-u:u)*.25;
+        float strength=age<.045 ? .72+.28*age/.045 : saturate((.25-age)/.205);
+        float2 px=1./p.info.yz;
+        float border=abs(m-matte.sample(linearS,uv-float2(5.*px.x,0.)).r);
+        bool show=back ? age>=.045 : age<.045;
+        c=show ? mix(b,a,m)+float3(.08,.14,.18)*border : b+float3(.16,.26,.31)*border;
+        float2 coord=(uv-p.body.xy)/max(p.body.zw,float2(.025));
+        float col=floor(coord.x*235.);
+        float rand=hash2(float2(col,3.));
+        float start=hash2(float2(col,21.))*.94+(back?-1.:1.)*age*.16;
+        float line=step(.51,rand)*step(start,coord.y)*step(coord.y,start+.27*rand);
+        if(coord.x>=0. && coord.x<=1.) c=mix(c,rand>.87?float3(.2,.18,.165):float3(1.,.965,.93),line*strength);
     } else {
         float t=5.*u;
-        float front=1.77-clamp(length(q*float2(1.45,.82)),0.,.72)+.4*(smoke(xy*9.)-.5);
-        float gap=front-t+(n-.5)*.09;
-        float edge=1.-smoothstep(.01,.12,abs(gap));
-        float feathers=1.-smoothstep(.08,.43,gap);
-        float2 cell=xy*float2(58.,39.);
+        float release=.86+.94*orderMap.sample(linearS,uv).r;
+        float gap=release-t+(smoke(xy*6.)-.5)*.1;
+        float ink=saturate(1.-gap/.42);
+        float spread=smoothstep(.0,.25,ink*1.35-n*.9);
+        float2 cell=xy/float2(.026,.036);
         cell.x+=.5*floor(cell.y);
-        float vane=length((fract(cell)-.5)*float2(1.,.63));
-        float3 ink=float3(.024,.022,.048)+.09*(1.-smoothstep(.03,.11,abs(vane-.39)));
-        c=mix(a,ink,m*feathers);
-        c=mix(c,b,mix(smoothstep(.84,1.65,t),1.-smoothstep(-.05,.05,gap),m));
-        c=mix(c,b,smoothstep(1.79,2.01,t));
-        float mist=smoke(q*6.+float2(.46*t,2.8*t)+smoke(q*8.+t));
-        float plume=smoothstep(.28,.78,mist)*exp(-dot(q,q)*4.)*pulse(t,.67,2.74);
-        c=mix(c,float3(.021,.017,.041),saturate(plume+.48*m*edge));
-        float grade=smoothstep(.0,.56,t)*(1.-smoothstep(1.7,4.6,t));
-        float rim=smoothstep(.25,.78,length(uv-.5));
-        float3 cool=mix(c,float3(dot(c,float3(.2126,.7152,.0722))),.72)*float3(.94,.94,1.02);
-        c=mix(c,cool*(1.-rim*.66)+rim*float3(.17,.015,.045),grade);
-        c=iris(iris(c,uv,p.leftEye,ar,t),uv,p.rightEye,ar,t);
+        float vane=length((fract(cell)-float2(.5,.1))*float2(1.,.7));
+        float sheen=pow(1.-saturate(vane),2.5)*(.4+.6*hash2(floor(cell)));
+        float3 plumage=(float3(.01,.011,.016)+a*.05+float3(.04,.052,.12)*sheen)*(1.-.35*smoothstep(.42,.66,vane));
+        float3 body=mix(a,plumage,.96*spread);
+        float keep=smoothstep(0.,.05,gap);
+        body*=1.-.60*(1.-smoothstep(0.,.05,abs(gap-.02)));
+        c=mix(b,body,m*keep);
+        float3 eyes=iris(iris(c,uv,p.leftEye,p.leftLid,p.leftArc,ar,t),uv,p.rightEye,p.rightLid,p.rightArc,ar,t);
+        c=mix(c,eyes,keep*m);
+        float grade=smoothstep(.05,.6,t)*(1.-smoothstep(3.,4.6,t));
+        float rim=smoothstep(.25,.85,length((uv-.5)*float2(1.,1./ar)*1.6));
+        float3 cool=mix(c,float3(dot(c,float3(.2126,.7152,.0722)))*float3(.92,.97,1.06),.55*grade);
+        c=mix(cool,pow(max(cool,float3(0.)),float3(1.35))*1.12,grade);
+        c=c*(1.-rim*.55*grade)+float3(.07,.0,.006)*rim*grade;
         float flash=(pulse(t,.6,.66)+.75*pulse(t,.72,.755))*p.stage.w;
-        c=mix(c,float3(.95,.025,.04),.53*flash);
+        c=mix(c,float3(.72,.02,.04)*(1.-smoothstep(.08,.55,dot(c,float3(.21,.72,.07)))),flash);
     }
+
     return float4(saturate(c),1);
 }
 
 struct Flake { float4 position [[position]]; float4 tint; float2 uv; };
 vertex Flake shards(uint id [[vertex_id]],uint k [[instance_id]],constant Params &p [[buffer(0)]],
     texture2d<float> photo [[texture(0)]],texture2d<float> mask [[texture(1)]]){
-    float2 grid=float2(120,120);
-    float2 seed=float2(k%120u,k/120u);
+    float2 seed=float2(k%60u,k/60u);
     float r=hash2(seed),s=hash2(seed+3.);
-    float2 uv=(seed+float2(r,s))/grid;
-    float age=(p.stage.y*1.75-.16-uv.x*.66-.34*noise2(uv*float2(p.stage.z,1)*48.));
+    float2 relative=(seed+float2(r,s))/60.;
+    float2 uv=p.body.xy+relative*p.body.zw;
+    float secs=p.stage.y*2.1;
+    float age=secs-clamp(relative.x*1.05+(r-.5)*.23,0.,1.05);
     float4 tint=photo.sample(linearS,uv,level(0));
-    tint.a=mask.sample(linearS,uv,level(0)).r*smoothstep(-.06,.08,age)*(1.-smoothstep(.2,.74,age));
+    if(hash2(seed+6.)>.8)tint.rgb=mix(tint.rgb,float3(.65,.898,1.),.45);
+    float life=.65+hash2(seed+9.)*.5;
+    tint.a=step(0.,age)*mask.sample(linearS,uv,level(0)).r*saturate((life-age)/.28)*saturate((2.1-secs)/.35);
     float2 corner=float2(id&1u,(id>>1u)&1u)*2.-1.;
-    float spin=age*11.*s;
-    float2 q=float2(cos(spin)*corner.x-sin(spin)*corner.y,sin(spin)*corner.x+cos(spin)*corner.y);
-    float2 pos=uv+(q*(.001+.006*r)+age*float2(.2+r*.66,s*.41-.31)+float2(0,.026*sin(14.*age+4.*r)))/float2(p.stage.z,1.);
+    float radius=(r<.48?1.:(r<.90?2.:3.))/540.;
+    float vx=mix(200.,420.,r)/960.;
+    float ax=mix(70.,180.,s)/960.;
+    float vy=-mix(15.,115.,s)/540.;
+    float sway=(3.+15.*r)*sin(s*6.28+9.*age)/540.;
+    float2 pos=uv+corner*radius/float2(p.stage.z,1.)+age*float2(vx+.5*ax*age,vy+sway);
     return {float4(pos*float2(2,-2)+float2(-1,1),.4,1),tint,corner};
 }
 fragment float4 fleck(Flake in [[stage_in]]) {
     return float4(in.tint.rgb,in.tint.a*(1.-smoothstep(.62,1.32,length(in.uv))));
 }
-struct WingVertex { packed_float3 xyz, normal; packed_float2 st; packed_float3 info; };
+// The PC exporter writes 28 float32 values per active instance, column-major.
+struct FlightPose { float4x4 model; float4 flap,tint,extra; };
 struct WingOut {
     float4 position [[position]];
     float3 normal; float2 st; float material [[flat]]; float alpha;
+    float3 viewPos; float4 tint; float hero;
 };
 float3 turnZ(float3 p,float a){return float3(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a),p.z);}
 float3 turnY(float3 p,float a){return float3(p.x*cos(a)+p.z*sin(a),p.y,p.z*cos(a)-p.x*sin(a));}
 float3 turnX(float3 p,float a){return float3(p.x,p.y*cos(a)-p.z*sin(a),p.y*sin(a)+p.z*cos(a));}
 vertex WingOut wings(uint id [[vertex_id]],uint instance [[instance_id]],
-                      constant Params &p [[buffer(0)]],device const WingVertex *mesh [[buffer(1)]],
-                      constant float2 &passInfo [[buffer(2)]]) {
-    WingVertex v=mesh[id];
-    bool loose=passInfo.x>.5;
-    float3 pt=float3(v.xyz), n=float3(v.normal);
-    int bone=int(v.info.x);
-    float k=float(instance)+1.;
-    float r=hash2(float2(k,7)),s=hash2(float2(k,19)),z=hash2(float2(k,24));
-    float t=p.stage.y*5., reverse=p.info.x>.5 ? -1. : 1.;
-    float trail=passInfo.y;
-    t-=trail*.013*reverse;
-    float angle=k*2.399963;
-    float2 dir=float2(cos(angle),sin(angle));
-    float start=.85+.85*r;
-    float age=max(0.,t-start);
-    float u=age/(1.05+1.15*z);
-    float beat=reverse*age*(24.+11.*s)+k;
-    float alpha=smoothstep(0.,.14,age)*(1.-smoothstep(.72,1.,u));
-    float2 origin=(p.face.xy-.5)*float2(p.stage.z,1.);
-    float2 anchor=origin+float2((s-.5)*.37,(z-.23)*.53);
-    float2 pos=anchor+dir*(u*.32+u*u*1.1)-float2(0,u*.43);
-    pos+=float2(.055*sin(6.*u+k),.014*sin(beat));
-    float scale=(.105+.14*z)*(.59+u*(.5+1.7*s))*smoothstep(0.,.2,age);
-    if(loose){
-        u=age/(2.2+1.08*r);
-        alpha=smoothstep(0.,.18,age)*(1.-smoothstep(.62,1.,u));
-        pos=anchor+dir*(u*.69)+float2(.078*sin(14.*u+k),u*u*.82-.34*sin(u*3.1));
-        scale=(.078+.26*s);
-        pt=turnZ(turnX(pt,u*17.+angle),u*8.+k);
-        n=turnZ(turnX(n,u*17.+angle),u*8.+k);
-    } else {
-        float side=v.info.z<0.?-1.:1.;
+                      constant Params &p [[buffer(0)]],device const float *mesh [[buffer(1)]],
+                      constant float2 &passInfo [[buffer(2)]],device const FlightPose *poses [[buffer(3)]]) {
+    uint i=id*11u;
+    float3 pt=float3(mesh[i],mesh[i+1],mesh[i+2]);
+    float3 n=float3(mesh[i+3],mesh[i+4],mesh[i+5]);
+    float2 st=float2(mesh[i+6],mesh[i+7]);
+    int bone=int(mesh[i+8]+.5);
+    float side=mesh[i+10]<0. ? -1. : 1.;
+    FlightPose pose=poses[instance];
+    float4 flap=pose.flap;
+    if(bone==1 || bone==2){
         float3 mirror=float3(side,1,1);
-        if(bone==1 || bone==2){
-            pt*=mirror; n*=mirror;
-            float3 shoulder=float3(.034,.028,.035),wrist=float3(.235,.030,.030);
-            float sweep=.21*sin(beat-.8),w=.72*sin(beat-1.23)-.16,a=.92*sin(beat)+.14;
-            if(bone==2){
-                pt=wrist+turnZ(turnY(pt-wrist,sweep),w);
-                n=turnZ(turnY(n,sweep),w);
-            }
-            pt=(shoulder+turnZ(turnY(pt-shoulder,sweep*.35),a))*mirror;
-            n=turnZ(turnY(n,sweep*.35),a)*mirror;
-        }else if(bone==5){
-            float3 pivot=float3(0,.006,-.125);
-            pt=pivot+turnX(pt-pivot,.17*sin(beat));
+        pt*=mirror; n*=mirror;
+        float3 shoulder=float3(.034,.028,.035),wrist=float3(.235,.030,.030);
+        if(bone==2){
+            pt=wrist+turnZ(turnY(pt-wrist,flap.z),flap.y);
+            n=turnZ(turnY(n,flap.z),flap.y);
         }
-        float2 heading=reverse*(dir*(.32+u*2.2)-float2(0,.43));
-        float yaw=atan2(-heading.y,heading.x)-1.570796;
-        float pitch=-.55-1.2*z+.17*cos(u*5.);
-        float roll=.42*sin(4.*u+k);
-        pt=turnZ(turnX(turnZ(pt,roll),pitch),yaw);
-        n=turnZ(turnX(turnZ(n,roll),pitch),yaw);
+        pt=(shoulder+turnZ(turnY(pt-shoulder,flap.z*.35),flap.x))*mirror;
+        n=turnZ(turnY(n,flap.z*.35),flap.x)*mirror;
+    }else if(bone==5){
+        float3 pivot=float3(0,.006,-.125);
+        pt=pivot+turnX(pt-pivot,flap.w);
+        n=turnX(n,flap.w);
     }
-    float persp=1./max(.45,1.-pt.z*scale);
-    float2 co=pos+pt.xy*float2(1,-1)*scale*persp;
-    float depth=clamp(.75-.45*z-.19*pt.z,.02,.94);
-    if(alpha<.001) co=float2(6.);
-    return {float4(co*float2(2./p.stage.z,-2.),depth,1),n,float2(v.st),v.info.y,alpha*(trail > 0. ? .14 : 1.)};
+    float3 pos=(pose.model*float4(pt,1.)).xyz;
+    n=normalize((pose.model*float4(n,0.)).xyz);
+    float z=-pos.z, nearZ=.03, farZ=60.;
+    float2 shift=(p.face.xy-float2(.5,.33))*float2(2.,-2.);
+    float magnification=p.face.w>.05 ? clamp(p.face.w/(p.stage.z<1. ? .25 : .32),.70,1.24) : 1.;
+    float2 clip=pos.xy/(.42447482*float2(p.stage.z,1.));
+    float attachment=1.-smoothstep(1.7,3.35,p.stage.y*5.);
+    clip+=attachment*((clip-float2(0,.34)*z)*(magnification-1.)+shift*z);
+    float4 screen=float4(clip,farZ*(z-nearZ)/(farZ-nearZ),z);
+    return {screen,n,st,mesh[i+9],pose.extra.y*passInfo.y,pos,pose.tint,pose.extra.x};
 }
-fragment float4 plumage(WingOut in [[stage_in]],bool front [[front_facing]]) {
+fragment float4 plumage(WingOut in [[stage_in]],constant Params &p [[buffer(0)]],
+                        texture2d<float> room [[texture(1)]]) {
     int mat=int(in.material+.5);
     float alpha=in.alpha;
-    float shaft=0.;
+    float3 N=normalize(in.normal), V=normalize(-in.viewPos);
+    if(dot(N,V)<0.) N=-N;
+    float3 albedo=float3(.016,.017,.022);
+    float gloss=.85, shine=36.;
     if(mat==1 || mat==2) {
         float u=in.st.x,s=in.st.y;
         float tip=saturate((u-.52)/.48);
         float w=mix(.18,1.,smoothstep(0.,.22,u))*sqrt(max(0.,1.-tip*tip));
         if(mat==2)w*=mix(1.,s < 0. ? .42 : .78,smoothstep(.42,.62,u));
-        w*=1.-.14*hash2(float2(floor(u*38.),sign(s)))*smoothstep(.2,.9,u);
-        float aa=max(.0001,fwidth(s));
+        w*=1.-(.12*hash2(float2(floor(u*38.),sign(s)))+.05*sin(u*90.))*smoothstep(.2,.9,u);
+        float aa=max(.0001,1.2*fwidth(s));
         alpha*=smoothstep(-aa,aa,w-abs(s));
-        shaft=1.-smoothstep(.015,.07,abs(s));
-    }
-    if(alpha<.025) discard_fragment();
-    float3 n=normalize(in.normal)*(front?1.:-1.);
-    float rim=pow(saturate(1.-abs(n.z)),3.);
-    float sun=saturate(dot(n,normalize(float3(-.6,.8,.42))));
-    float3 c=float3(.016,.014,.026)+float3(.074,.085,.12)*sun+float3(.12,.14,.21)*rim+.038*shaft;
-    if(mat==4)c=float3(.91,.047,.03);
+        float shaft=1.-smoothstep(.0,.07,abs(s));
+        float barbs=sin((u*70.+abs(s)*26.)*M_PI_F);
+        albedo=mix(albedo,float3(.055,.056,.062),shaft*.8);
+        N=normalize(N+barbs*.11*cross(N,float3(0,0,1)));
+        gloss=.75;shine=22.;
+    } else if(mat==3){gloss=1.;shine=70.;albedo=float3(.028,.027,.03);}
+    else if(mat==4){gloss=1.6;shine=140.;albedo=float3(.004);}
+    else albedo*=.8+.45*hash2(floor(in.st*float2(46,30)));
+    if(alpha<.012) discard_fragment();
+    float3 L=normalize(float3(-.35,.85,.45));
+    float diffuse=saturate(dot(N,L)*.6+.4);
+    float spec=pow(saturate(dot(N,normalize(L+V))),shine)*gloss;
+    float fres=pow(1.-saturate(dot(N,V)),3.);
+    float3 irid=mix(float3(.22,.30,.78),float3(.36,.22,.70),fres);
+    irid=mix(irid,float3(.15,.42,.55),(N.x*.5+.5)*.35);
+    float3 env=room.sample(linearS,in.position.xy/p.info.yz+N.xy*float2(.18,-.18)).rgb;
+    float3 c=albedo*(diffuse+.28+.12*N.y)+spec*irid*.32;
+    c+=env*fres*gloss*.16*mix(float3(1.),irid*1.4,.5);
+    if(mat==4)c+=float3(1.,.04,.02)*in.hero*3.;
+    c=mix(c,in.tint.rgb*(.55+.45*diffuse),in.tint.a);
     return float4(c,alpha);
 }

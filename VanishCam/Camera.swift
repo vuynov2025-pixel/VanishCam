@@ -48,6 +48,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     private let queue = DispatchQueue(label:"camera.frames",qos:.userInitiated)
     private let recognition = DispatchQueue(label:"camera.vision",qos:.userInitiated)
     private let tracker = Tracker()
+    private let eyes = EyeLocator()
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
     private weak var layer: CAMetalLayer?
@@ -107,10 +108,24 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         renderer?.reset(); player?.stop()
         lastFPS = CACurrentMediaTime(); frames = 0; dimensions = ""; warning = ""
     }
+    private var choosing = false
+    func pauseGestures(_ paused: Bool) {
+        queue.async {
+            self.choosing = paused
+            self.generation += 1
+            self.clock.requireRelease()
+        }
+    }
+    func choose(_ mode: Effect) {
+        var next = options
+        next.mode = mode
+        if mode == .teleport { next.gestures = true }
+        options = next
+    }
     private func apply(_ value: Options) {
         let old = current; current = value
         if value.mode != clock.mode {
-            generation += 1; reading = Reading(); frozen = nil; player?.stop()
+            generation += 1; frozen = nil; player?.stop(); renderer?.resetEffect()
             clock.select(value.mode)
         }
         clock.hold = max(0.1,value.hold)
@@ -224,7 +239,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     }
 
     private func scan(_ frame: CVPixelBuffer,_ now: Double) {
-        guard !analyzing, now-lastAnalysis > 0.075, clock.phase != .calibrating else { return }
+        guard !choosing, !analyzing, now-lastAnalysis > 0.075, clock.phase != .calibrating else { return }
         analyzing = true; lastAnalysis = now
         let token = generation, mode = clock.mode
         recognition.async {
@@ -236,7 +251,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
                 case .success(let value):
                     self.warning = ""
                     self.reading = value
-                    if let action = self.clock.gesture(value.matches && self.current.gestures,CACurrentMediaTime()) { self.play(action) }
+                    if !self.choosing, let action = self.clock.gesture(value.matches && self.current.gestures,CACurrentMediaTime()) { self.play(action) }
                 case .failure(let error):
                     self.warning = error.localizedDescription
                     _ = self.clock.gesture(false,CACurrentMediaTime())
@@ -249,14 +264,18 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         guard running, let frame = CMSampleBufferGetImageBuffer(sampleBuffer), let layer, let renderer else { return }
         let now = CACurrentMediaTime()
         _ = clock.advance(now)
-        if !clock.busy { frozen = nil }
+        if !clock.busy && clock.phase != .gone { frozen = nil }
         scan(frame,now)
         var pose = reading
+        if let frozen { pose.body = frozen.body }
         if let frozen, clock.busy {
             pose.face = frozen.face
             if clock.phase == .leaving && clock.progress(now) > 0.16 && clock.mode == .crows {
                 pose.mask = frozen.mask
             }
+        }
+        if clock.mode == .crows && clock.busy && clock.progress(now) <= 0.365 {
+            (pose.left,pose.right) = eyes.locate(frame,near:pose.face)
         }
         do {
             try renderer.draw(layer:layer,frame:frame,reading:pose,clock:clock,now:now,flashes:current.flashes,quality:current.quality,liveRoom:current.liveRoom,sharing:online)
@@ -267,7 +286,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
             dimensions = "\(CVPixelBufferGetWidth(frame))×\(CVPixelBufferGetHeight(frame)) · \(fps) FPS"
             frames = 0; lastFPS = now
         }
-        if now-lastUI >= 0.08 {
+        if !choosing && now-lastUI >= 0.08 {
             lastUI = now
             let snapshot = Status(phase:clock.phase,size:dimensions,seconds:max(0,Int(ceil(4-(now-clock.since)))),
                                   hands:reading.count,held:clock.held(now),progress:clock.progress(now),warning:warning)
